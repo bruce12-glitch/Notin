@@ -113,4 +113,4 @@ See `RUNBOOK.md` for the full production checklist (HTTPS reverse proxy, secrets
 
 ## License
 
-MIT — see `LICENSE`. The Evernote Lottie asset is Evernote's property, used for design reference only.
+All rights reserved — see [LICENSE](LICENSE) for details. The Evernote Lottie asset is Evernote's property, used for design reference only.
