@@ -12,6 +12,10 @@
 import { z } from 'zod';
 import { sendValidationError } from './apiResponse.js';
 
+const schemaError = (invalidMessage, missingMessage = 'Required') => ({
+  error: (issue) => issue.input === undefined ? missingMessage : invalidMessage,
+});
+
 // ── shared primitives ────────────────────────────────────────────────────────
 
 // Server-generated ids look like `c<hex>` (or `att_<uuid>`); the same sane
@@ -19,7 +23,7 @@ import { sendValidationError } from './apiResponse.js';
 export const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const idSchema = z
-  .string({ invalid_type_error: 'Must be a valid id string' })
+  .string(schemaError('Must be a valid id string'))
   .min(1, 'Must be a valid id string')
   .max(128, 'Must be a valid id string')
   .regex(ID_RE, 'Must be a valid id string');
@@ -31,7 +35,7 @@ const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const emailSchema = z
-  .string({ invalid_type_error: 'Valid email required' })
+  .string(schemaError('Valid email required'))
   .trim()
   .toLowerCase()
   .regex(EMAIL_RE, 'Valid email required');
@@ -40,7 +44,7 @@ export const usernameSchema = z
   .preprocess(
     (value) => (value === '' ? null : value),
     z
-      .string({ invalid_type_error: 'Username must be 50 characters or fewer' })
+      .string(schemaError('Username must be 50 characters or fewer'))
       .trim()
       .min(1, 'Username must be 50 characters or fewer')
       .max(50, 'Username must be 50 characters or fewer')
@@ -122,7 +126,7 @@ export const contentJsonSchema = z.custom(
 );
 
 export const tagIdsSchema = z
-  .array(idSchema, { invalid_type_error: 'tagIds must be an array of tag id strings' })
+  .array(idSchema, schemaError('tagIds must be an array of tag id strings'))
   .max(NOTE_TAG_IDS_MAX, `tagIds must contain at most ${NOTE_TAG_IDS_MAX} tag ids`)
   .refine((ids) => new Set(ids).size === ids.length, 'tagIds must not contain duplicates');
 
@@ -130,22 +134,22 @@ export const tagIdsSchema = z
 // mapping lives in the controller (legacy contract).
 export const notebookIdSchema = z.union([
   idSchema,
-  z.literal('', { invalid_type_error: 'notebookId must be a notebook id or null' }),
+  z.literal('', schemaError('notebookId must be a notebook id or null')),
   z.null(),
 ]);
 
 const noteBaseFields = {
   title: z
-    .string({ invalid_type_error: 'Title must be 500 characters or fewer' })
+    .string(schemaError('Title must be 500 characters or fewer'))
     .trim()
     .max(NOTE_TITLE_MAX, `Title must be ${NOTE_TITLE_MAX} characters or fewer`)
     .optional(),
   description: z
-    .string({ invalid_type_error: 'Description must be 100,000 characters or fewer' })
+    .string(schemaError('Description must be 100,000 characters or fewer'))
     .max(NOTE_DESCRIPTION_MAX, `Description must be ${NOTE_DESCRIPTION_MAX} characters or fewer`)
     .optional(),
   contentText: z
-    .string({ invalid_type_error: 'Note text must be 500,000 characters or fewer' })
+    .string(schemaError('Note text must be 500,000 characters or fewer'))
     .max(NOTE_CONTENT_TEXT_MAX, `Note text must be ${NOTE_CONTENT_TEXT_MAX} characters or fewer`)
     .optional(),
   contentJson: contentJsonSchema.optional(),
@@ -165,8 +169,8 @@ export const noteUpdateSchema = z.object({
   // newer edit from another device.
   expectedUpdatedAt: z.string().datetime({ message: 'expectedUpdatedAt must be an ISO timestamp' }).optional(),
   tagIds: tagIdsSchema.optional(),
-  isPinned: z.boolean({ invalid_type_error: 'isPinned must be a boolean' }).optional(),
-  isTrashed: z.boolean({ invalid_type_error: 'isTrashed must be a boolean' }).optional(),
+  isPinned: z.boolean(schemaError('isPinned must be a boolean')).optional(),
+  isTrashed: z.boolean(schemaError('isTrashed must be a boolean')).optional(),
   // trashedAt is deliberately NOT accepted: server timestamps are
   // authoritative (WP-HARDEN-001).
 }).strict();
@@ -178,7 +182,7 @@ export const TAG_NAME_MAX = 50;
 
 const namePipeline = (max, requiredMessage, tooLongMessage, controlMessage) =>
   z
-    .string({ invalid_type_error: requiredMessage })
+    .string(schemaError(requiredMessage))
     .trim()
     .transform(collapseWhitespace)
     .pipe(
@@ -244,7 +248,7 @@ export const pushSubscriptionSchema = z
   .strict();
 
 const basePasswordSchema = z
-  .string({ invalid_type_error: 'Password must be 8–72 bytes' })
+  .string(schemaError('Password must be 8–72 bytes'))
   .min(8, 'Password must be at least 8 characters')
   .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must be 72 bytes or fewer')
   .refine((value) => {
@@ -300,8 +304,8 @@ export const signupSchema = z
 // the schema only guards shape/type so a non-object body cannot slip through.
 export const signinSchema = z
   .object({
-    email: z.string({ invalid_type_error: 'Email and password are required' }),
-    password: z.string({ invalid_type_error: 'Email and password are required' }),
+    email: z.string(schemaError('Email and password are required')),
+    password: z.string(schemaError('Email and password are required')),
   })
   .strict();
 
@@ -313,9 +317,9 @@ export const otpEmailSchema = z
 
 export const otpVerifySchema = z
   .object({
-    challenge: z.string({ invalid_type_error: 'Invalid code' }).min(1, 'Invalid code'),
+    challenge: z.string(schemaError('Invalid code')).min(1, 'Invalid code'),
     code: z
-      .string({ invalid_type_error: 'Invalid code' })
+      .string(schemaError('Invalid code'))
       .regex(/^[0-9]{6}$/, 'Invalid code'),
   })
   .strict();
@@ -324,13 +328,13 @@ export const otpVerifySchema = z
 // failure (including schema failures) to the same generic success body.
 export const forgotPasswordSchema = z
   .object({
-    email: z.string({ invalid_type_error: 'Email must be a string' }).trim().max(254),
+    email: z.string(schemaError('Email must be a string')).trim().max(254),
   })
   .strict();
 
 export const resetPasswordSchema = z
   .object({
-    token: z.string({ invalid_type_error: 'Reset token required' }).min(1, 'Reset token required'),
+    token: z.string(schemaError('Reset token required')).min(1, 'Reset token required'),
     password: basePasswordSchema,
   })
   .strict();
@@ -344,17 +348,17 @@ export const chatHistorySchema = z
   .array(
     z
       .object({
-        role: z.enum(['user', 'assistant'], {
-          invalid_type_error: 'history role must be "user" or "assistant"',
-          required_error: 'history item must include a role',
-        }),
+        role: z.enum(['user', 'assistant'], schemaError(
+          'history role must be "user" or "assistant"',
+          'history item must include a role'
+        )),
         content: z
-          .string({ invalid_type_error: 'history content must be a string' })
+          .string(schemaError('history content must be a string'))
           .min(1, 'history content must not be empty')
           .max(MAX_CHAT_HISTORY_CONTENT_CHARS, `history content must be ${MAX_CHAT_HISTORY_CONTENT_CHARS} characters or fewer`),
       })
       .strict(),
-    { invalid_type_error: 'history must be an array of chat turns' }
+    schemaError('history must be an array of chat turns')
   )
   .max(MAX_CHAT_HISTORY_TURNS, `history must contain at most ${MAX_CHAT_HISTORY_TURNS} turns`);
 
@@ -362,7 +366,7 @@ export const chatBodySchema = z
   .object({
     // Question emptiness/length keeps the legacy guard message in the
     // controller; the schema only enforces the type here.
-    question: z.string({ invalid_type_error: 'Ask a question (1–2000 characters)' }).trim().optional(),
+    question: z.string(schemaError('Ask a question (1–2000 characters)')).trim().optional(),
     history: chatHistorySchema.optional(),
   })
   .strict();
