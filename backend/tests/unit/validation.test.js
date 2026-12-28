@@ -91,3 +91,15 @@ test('zodDetails maps issues to the {field, message} envelope', () => {
   assert.ok(details.length >= 1);
   assert.ok(details.every((d) => typeof d.field === 'string' && typeof d.message === 'string'));
 });
+
+test('invalid-type and required messages survive Zod 4 migration', () => {
+  const title = noteCreateSchema.safeParse({ title: 123 });
+  assert.equal(title.success, false);
+  assert.equal(zodDetails(title.error)[0].message, 'Title must be 500 characters or fewer');
+  const email = emailSchema.safeParse(42);
+  assert.equal(email.success, false);
+  assert.equal(zodDetails(email.error)[0].message, 'Valid email required');
+  const missing = otpVerifySchema.safeParse({ challenge: 'abc' });
+  assert.equal(missing.success, false);
+  assert.equal(zodDetails(missing.error)[0].message, 'Required');
+});
